@@ -1,0 +1,225 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidExpense(data) {
+      return data.keys().hasAll([
+          'userId',
+          'date',
+          'month',
+          'category',
+          'note',
+          'amount',
+          'isRecurring',
+          'recurringActive',
+          'recurringSourceId',
+          'lastPopulatedMonth',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'date',
+          'month',
+          'category',
+          'note',
+          'amount',
+          'isRecurring',
+          'recurringActive',
+          'recurringSourceId',
+          'lastPopulatedMonth',
+          'createdAt'
+        ])
+        && data.userId is string
+        && data.userId.size() >= 1
+        && data.userId.size() <= 128
+        && data.userId == request.auth.uid
+        && data.date is string
+        && data.date.size() == 10
+        && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.month is string
+        && data.month.size() == 7
+        && data.month.matches('^\\d{4}-\\d{2}$')
+        && data.date[0:7] == data.month
+        && data.category is string
+        && data.category in ['Food', 'Hostel', 'Books', 'Entertainment & Others']
+        && data.note is string
+        && data.note.size() <= 80
+        && data.amount is number
+        && data.amount > 0
+        && data.amount <= 50000
+        && data.isRecurring is bool
+        && data.recurringActive is bool
+        && (!data.recurringActive || data.isRecurring)
+        && data.recurringSourceId is string
+        && data.recurringSourceId.size() <= 128
+        && (data.recurringSourceId == '' || (data.recurringSourceId.matches('^[a-zA-Z0-9_\\-]+$') && !data.recurringActive))
+        && data.lastPopulatedMonth is string
+        && data.lastPopulatedMonth.size() == 7
+        && data.lastPopulatedMonth.matches('^\\d{4}-\\d{2}$')
+        && data.createdAt is timestamp;
+    }
+
+    function isValidBudget(data) {
+      return data.keys().hasAll(['userId', 'month', 'maxAmount', 'enforceCap', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'month', 'maxAmount', 'enforceCap', 'createdAt', 'updatedAt'])
+        && data.userId is string
+        && data.userId.size() >= 1
+        && data.userId.size() <= 128
+        && data.userId == request.auth.uid
+        && data.month is string
+        && data.month.size() == 7
+        && data.month.matches('^\\d{4}-\\d{2}$')
+        && data.maxAmount is number
+        && data.maxAmount > 0
+        && data.maxAmount <= 50000
+        && data.enforceCap is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSaving(data) {
+      return data.keys().hasAll(['userId', 'entryType', 'month', 'date', 'amount', 'note', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'entryType', 'month', 'date', 'amount', 'note', 'createdAt', 'updatedAt'])
+        && data.userId is string
+        && data.userId.size() >= 1
+        && data.userId.size() <= 128
+        && data.userId == request.auth.uid
+        && data.entryType is string
+        && data.entryType in ['goal', 'deposit']
+        && data.month is string
+        && data.month.size() == 7
+        && data.month.matches('^\\d{4}-\\d{2}$')
+        && data.date is string
+        && data.date.size() == 10
+        && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.date[0:7] == data.month
+        && data.amount is number
+        && data.amount > 0
+        && data.amount <= 50000
+        && data.note is string
+        && data.note.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /expenses/{expenseId} {
+      allow get: if isSignedIn()
+        && isValidId(expenseId)
+        && existing().userId == request.auth.uid;
+
+      allow list: if isSignedIn()
+        && resource.data.userId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(expenseId)
+        && isValidExpense(incoming())
+        && incoming().createdAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(expenseId)
+        && isValidExpense(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'date',
+          'month',
+          'category',
+          'note',
+          'amount',
+          'isRecurring',
+          'recurringActive',
+          'recurringSourceId',
+          'lastPopulatedMonth'
+        ]);
+
+      allow delete: if isVerifiedUser()
+        && isValidId(expenseId)
+        && existing().userId == request.auth.uid;
+    }
+
+    match /budgets/{budgetId} {
+      allow get: if isSignedIn()
+        && isValidId(budgetId)
+        && existing().userId == request.auth.uid;
+
+      allow list: if isSignedIn()
+        && resource.data.userId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(budgetId)
+        && isValidBudget(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(budgetId)
+        && isValidBudget(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().month == existing().month
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['maxAmount', 'enforceCap', 'updatedAt']);
+
+      allow delete: if isVerifiedUser()
+        && isValidId(budgetId)
+        && existing().userId == request.auth.uid;
+    }
+
+    match /savings/{savingId} {
+      allow get: if isSignedIn()
+        && isValidId(savingId)
+        && existing().userId == request.auth.uid;
+
+      allow list: if isSignedIn()
+        && resource.data.userId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(savingId)
+        && isValidSaving(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(savingId)
+        && isValidSaving(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().entryType == existing().entryType
+        && incoming().month == existing().month
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['amount', 'date', 'note', 'updatedAt']);
+
+      allow delete: if isVerifiedUser()
+        && isValidId(savingId)
+        && existing().userId == request.auth.uid;
+    }
+  }
+}

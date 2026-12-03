@@ -1,0 +1,6 @@
+{
+  "name": "Bennett Hostel Ledger",
+  "description": "Monthly expense tracker for Bennett University hostel students with Google login, category summary, bar chart, and daily expense log in ₹.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

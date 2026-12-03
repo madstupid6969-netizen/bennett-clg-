@@ -1,0 +1,194 @@
+{
+  "entities": {
+    "Expense": {
+      "title": "Expense",
+      "description": "A single hostel expense record belonging to an authenticated student, with optional name and monthly recurrence.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the student who owns the expense.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "format": "date",
+          "description": "Expense date in YYYY-MM-DD format.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "month": {
+          "type": "string",
+          "description": "Expense month in YYYY-MM format derived from date.",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^\\d{4}-\\d{2}$"
+        },
+        "category": {
+          "type": "string",
+          "description": "One of the four supported hostel expense categories.",
+          "enum": ["Food", "Hostel", "Books", "Entertainment & Others"]
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional short expense name or description.",
+          "maxLength": 80
+        },
+        "amount": {
+          "type": "number",
+          "description": "Expense amount in Indian Rupees (INR), strictly greater than 0 and up to 50000 (₹50k)."
+        },
+        "isRecurring": {
+          "type": "boolean",
+          "description": "Whether this expense is flagged as a recurring monthly expense."
+        },
+        "recurringActive": {
+          "type": "boolean",
+          "description": "Whether this origin expense actively auto-populates future months."
+        },
+        "recurringSourceId": {
+          "type": "string",
+          "description": "Empty string for user-created expenses, or the origin expense ID for auto-populated future-month instances.",
+          "maxLength": 128,
+          "pattern": "^(|[a-zA-Z0-9_\\-]+)$"
+        },
+        "lastPopulatedMonth": {
+          "type": "string",
+          "description": "Latest YYYY-MM month populated for this recurring expense.",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^\\d{4}-\\d{2}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the expense was created."
+        }
+      },
+      "required": [
+        "userId",
+        "date",
+        "month",
+        "category",
+        "note",
+        "amount",
+        "isRecurring",
+        "recurringActive",
+        "recurringSourceId",
+        "lastPopulatedMonth",
+        "createdAt"
+      ]
+    },
+    "MonthlyBudget": {
+      "title": "MonthlyBudget",
+      "description": "A student's monthly maximum spending budget in INR for a specific YYYY-MM month.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the student who owns this monthly budget.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "month": {
+          "type": "string",
+          "description": "Target month in YYYY-MM format.",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^\\d{4}-\\d{2}$"
+        },
+        "maxAmount": {
+          "type": "number",
+          "description": "Maximum allowed spending budget in Indian Rupees (INR) for the month, strictly greater than 0 and up to 50000 (₹50k)."
+        },
+        "enforceCap": {
+          "type": "boolean",
+          "description": "Whether adding expenses that exceed maxAmount is strictly blocked."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the budget was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the budget was last updated."
+        }
+      },
+      "required": ["userId", "month", "maxAmount", "enforceCap", "createdAt", "updatedAt"]
+    },
+    "SavingRecord": {
+      "title": "SavingRecord",
+      "description": "A student's monthly savings goal or savings deposit in INR.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the student who owns this saving record.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "entryType": {
+          "type": "string",
+          "description": "Whether this record defines the monthly savings goal or logs a deposit.",
+          "enum": ["goal", "deposit"]
+        },
+        "month": {
+          "type": "string",
+          "description": "Target month in YYYY-MM format derived from date.",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^\\d{4}-\\d{2}$"
+        },
+        "date": {
+          "type": "string",
+          "format": "date",
+          "description": "Saving record date in YYYY-MM-DD format.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "amount": {
+          "type": "number",
+          "description": "Savings goal target or deposit amount in Indian Rupees (INR), strictly greater than 0 and up to 50000 (₹50k)."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional short note describing the savings entry.",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the saving record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the saving record was last updated."
+        }
+      },
+      "required": ["userId", "entryType", "month", "date", "amount", "note", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Per-student monthly hostel expenses scoped strictly by userId."
+    },
+    "/budgets/{budgetId}": {
+      "schema": { "$ref": "#/entities/MonthlyBudget" },
+      "description": "Per-student monthly maximum budget caps keyed by userId_month."
+    },
+    "/savings/{savingId}": {
+      "schema": { "$ref": "#/entities/SavingRecord" },
+      "description": "Per-student monthly savings goals and deposits scoped strictly by userId."
+    }
+  }
+}
